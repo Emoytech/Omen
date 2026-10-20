@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cloud Simulation System</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0f19; /* Deep dark blue/gray */
+            color: #e2e8f0;
+        }
+
+        /* Neon Accents & Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        .neon-border-cyan { border: 1px solid rgba(6, 182, 212, 0.5); box-shadow: 0 0 10px rgba(6, 182, 212, 0.2); }
+        .neon-border-purple { border: 1px solid rgba(168, 85, 247, 0.5); box-shadow: 0 0 10px rgba(168, 85, 247, 0.2); }
+        .neon-border-green { border: 1px solid rgba(34, 197, 94, 0.5); box-shadow: 0 0 10px rgba(34, 197, 94, 0.2); }
+        
+        .neon-text-cyan { color: #22d3ee; text-shadow: 0 0 8px rgba(34, 211, 238, 0.4); }
+        .neon-text-purple { color: #c084fc; text-shadow: 0 0 8px rgba(192, 132, 252, 0.4); }
+        .neon-text-green { color: #4ade80; text-shadow: 0 0 8px rgba(74, 222, 128, 0.4); }
+
+        /* Navigation active state */
+        .nav-item.active {
+            background-color: rgba(30, 41, 59, 0.8);
+            border-left: 4px solid #22d3ee;
+            color: #fff;
+        }
+
+        /* Table Styles */
+        th.sortable:hover { background-color: #1e293b; cursor: pointer; }
+        .sort-icon { font-size: 0.8em; margin-left: 4px; color: #94a3b8; }
+
+        /* Live View Animations */
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 15px rgba(34, 211, 238, 0.2); border-color: rgba(34, 211, 238, 0.3); }
+            50% { box-shadow: 0 0 30px rgba(34, 211, 238, 0.6); border-color: rgba(34, 211, 238, 0.8); }
+        }
+        .animate-pulse-glow { animation: pulse-glow 2s infinite; }
+
+        .progress-ring {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: conic-gradient(#ef4444 0% 14.5%, #1e293b 14.5% 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        .progress-ring::before {
+            content: "";
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            background-color: #0f172a;
+            border-radius: 50%;
+        }
+        
+        @keyframes breathe-green {
+            0%, 100% { box-shadow: inset 0 0 10px rgba(74, 222, 128, 0.1); }
+            50% { box-shadow: inset 0 0 25px rgba(74, 222, 128, 0.3); }
+        }
+        .animate-breathe-green { animation: breathe-green 3s infinite; }
+        
+        .chart-container { position: relative; height: 300px; width: 100%; }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden">
+
+    <!-- Sidebar Navigation -->
+    <aside class="w-64 bg-slate-900 border-r border-slate-800 flex flex-col z-20">
+        <div class="p-6">
+            <h1 class="text-2xl font-bold tracking-wider neon-text-cyan">OM<span class="text-white">E</span>N</h1>
+            <p class="text-xs text-slate-400 mt-2 uppercase tracking-widest">Simulation Engine</p>
+        </div>
+        <nav class="flex-1 px-4 space-y-2 mt-4">
+            <button onclick="switchView('dashboard')" id="nav-dashboard" class="nav-item active w-full flex items-center px-4 py-3 text-sm font-medium rounded-lg text-slate-300 hover:bg-slate-800 transition-colors">
+                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                Main Dashboard
+            </button>
+            <button onclick="switchView('tuning')" id="nav-tuning" class="nav-item w-full flex items-center px-4 py-3 text-sm font-medium rounded-lg text-slate-300 hover:bg-slate-800 transition-colors">
+                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+                Tuning & Opt
+            </button>
+            <button onclick="switchView('live')" id="nav-live" class="nav-item w-full flex items-center px-4 py-3 text-sm font-medium rounded-lg text-slate-300 hover:bg-slate-800 transition-colors">
+                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                Live Integration
+            </button>
+        </nav>
+        <div class="p-4 border-t border-slate-800">
+            <div class="flex items-center">
+                <div id="status-dot" class="w-2 h-2 rounded-full bg-slate-500 mr-2 animate-pulse"></div>
+                <span id="status-text" class="text-xs text-slate-400">Connecting…</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 overflow-y-auto bg-[#0b0f19] p-8">
+        
+        <!-- View 1: Main Simulation Dashboard -->
+        <div id="view-dashboard" class="space-y-8 animate-fade-in block">
+            <header>
+                <h2 class="text-3xl font-bold text-white mb-2">Policy Comparison</h2>
+                <p id="dash-subtitle" class="text-slate-400">Analyzing scaling strategies across a simulated traffic pattern.</p>
+            </header>
+
+            <div id="error-banner" class="hidden p-4 rounded-lg border border-red-500/40 bg-red-500/10 text-red-300 text-sm"></div>
+
+            <!-- Simulation controls -->
+            <div class="bg-slate-900 rounded-xl p-6 border border-slate-800">
+                <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4 items-end">
+                    <label class="text-xs text-slate-400 uppercase tracking-wider">Ticks (min)
+                        <input id="in-ticks" type="number" min="10" max="43830" value="120" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white normal-case">
+                    </label>
+                    <label class="text-xs text-slate-400 uppercase tracking-wider">Seed
+                        <input id="in-seed" type="number" value="42" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white normal-case">
+                    </label>
+                    <label class="text-xs text-slate-400 uppercase tracking-wider">Static servers
+                        <input id="in-static" type="number" min="1" max="40" value="4" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white normal-case">
+                    </label>
+                    <label class="text-xs text-slate-400 uppercase tracking-wider">Quantile
+                        <input id="in-quantile" type="number" min="0.5" max="1" step="0.01" value="0.97" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white normal-case">
+                    </label>
+                    <label class="text-xs text-slate-400 uppercase tracking-wider">Safety margin
+                        <input id="in-margin" type="number" min="0.5" max="5" step="0.05" value="1.1" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white normal-case">
+                    </label>
+                    <label class="text-xs text-slate-400 uppercase tracking-wider">Down patience
+                        <input id="in-patience" type="number" min="1" max="100" value="4" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white normal-case">
+                    </label>
+                    <button id="run-btn" onclick="runSimulation()" class="w-full px-4 py-2 rounded-lg text-sm font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 hover:bg-cyan-500/30 transition-colors disabled:opacity-50">Run Simulation</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Chart 1: Incoming Load -->
+                <div class="bg-slate-900 rounded-xl p-6 border border-slate-800">
+                    <h3 class="text-lg font-semibold text-slate-200 mb-4 flex items-center">
+                        <span class="w-3 h-3 rounded-full bg-cyan-400 mr-2"></span> Incoming Load (Requests / min)
+                    </h3>
+                    <div class="chart-container">
+                        <canvas id="loadChart"></canvas>
+                    </div>
+                    <div class="mt-4 p-3 bg-slate-800/50 rounded-lg border border-slate-700/50">
+                        <p class="text-sm text-slate-400">
+                            <strong class="text-cyan-400">Summary:</strong> <span id="summary-load">Loading…</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Chart 2: Instances Provisioned -->
+                <div class="bg-slate-900 rounded-xl p-6 border border-slate-800">
+                    <h3 class="text-lg font-semibold text-slate-200 mb-4 flex items-center">
+                        <span class="w-3 h-3 rounded-full bg-purple-400 mr-2"></span> Instances Provisioned
+                    </h3>
+                    <div class="chart-container">
+                        <canvas id="instancesChart"></canvas>
+                    </div>
+                    <div class="mt-4 p-3 bg-slate-800/50 rounded-lg border border-slate-700/50">
+                        <p class="text-sm text-slate-400">
+                            <strong class="text-purple-400">Summary:</strong> <span id="summary-inst">Loading…</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Chart 3: Dropped Requests -->
+                <div class="bg-slate-900 rounded-xl p-6 border border-slate-800 lg:col-span-2">
+                    <h3 class="text-lg font-semibold text-slate-200 mb-4 flex items-center">
+                        <span class="w-3 h-3 rounded-full bg-red-500 mr-2"></span> Dropped Requests (Failures)
+                    </h3>
+                    <div class="chart-container" style="height: 250px;">
+                        <canvas id="dropsChart"></canvas>
+                    </div>
+                    <div class="mt-4 p-3 bg-slate-800/50 rounded-lg border border-slate-700/50">
+                        <p class="text-sm text-slate-400">
+                            <strong class="text-red-400">Summary:</strong> <span id="summary-drops">Loading…</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Summary Scoreboard -->
+            <div class="bg-slate-900 rounded-xl border border-slate-800 overflow-hidden">
+                <div class="p-6 border-b border-slate-800">
+                    <h3 class="text-lg font-semibold text-slate-200">Simulation Scoreboard</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-slate-300">
+                        <thead class="bg-slate-800 text-slate-400">
+                            <tr>
+                                <th class="px-6 py-4 font-medium">Policy Name</th>
+                                <th class="px-6 py-4 font-medium">Drop %</th>
+                                <th class="px-6 py-4 font-medium">Avg Instances</th>
+                                <th class="px-6 py-4 font-medium">Time Overwhelmed</th>
+                                <th class="px-6 py-4 font-medium">Cost ($)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-800/50" id="scoreboardBody">
+                            <tr><td class="px-6 py-4 text-slate-500" colspan="5">Loading…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- View 2: Tuning & Optimization View -->
+        <div id="view-tuning" class="space-y-8 hidden animate-fade-in">
+            <header>
+                <h2 class="text-3xl font-bold text-white mb-2">ML Grid Search Leaderboard</h2>
+                <p class="text-slate-400">Evaluating different configuration matrices to find the optimal ML settings. Click column headers to sort.</p>
+            </header>
+
+            <div class="bg-slate-900 rounded-xl border border-slate-800 overflow-hidden shadow-lg">
+                <div class="p-6 border-b border-slate-800 flex justify-between items-center">
+                    <h3 class="text-lg font-semibold text-slate-200">Configuration Results</h3>
+                    <div class="flex items-center gap-3">
+                        <span id="tuning-count" class="text-xs text-slate-500 bg-slate-800 px-3 py-1 rounded-full">…</span>
+                        <button id="tuning-btn" onclick="loadTuning()" class="px-3 py-1 rounded-lg text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 hover:bg-cyan-500/30 transition-colors disabled:opacity-50">Re-run grid search</button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-slate-300" id="tuningTable">
+                        <thead class="bg-slate-800 text-slate-400 select-none">
+                            <tr>
+                                <th class="px-6 py-4 font-medium sortable" onclick="sortTable(0, 'float')">Quantile <span class="sort-icon"></span></th>
+                                <th class="px-6 py-4 font-medium sortable" onclick="sortTable(1, 'float')">Safety Margin <span class="sort-icon"></span></th>
+                                <th class="px-6 py-4 font-medium sortable" onclick="sortTable(2, 'int')">Down Patience <span class="sort-icon"></span></th>
+                                <th class="px-6 py-4 font-medium sortable text-cyan-400" onclick="sortTable(3, 'float')">Avg Drop Rate (%) <span class="sort-icon">▲</span></th>
+                                <th class="px-6 py-4 font-medium sortable text-purple-400" onclick="sortTable(4, 'float')">Avg Instances <span class="sort-icon"></span></th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-800/50" id="tuningTableBody">
+                            <tr><td class="px-6 py-4 text-slate-500" colspan="5">Open this tab to run the grid search…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p id="tuning-note" class="px-6 py-4 text-xs text-slate-500 border-t border-slate-800"></p>
+            </div>
+        </div>
+
+        <!-- View 3: Live Integration View -->
+        <div id="view-live" class="space-y-8 hidden animate-fade-in h-full flex flex-col justify-center pb-20">
+            <header class="text-center mb-12">
+                <div class="inline-flex items-center justify-center px-4 py-1.5 rounded-full bg-red-500/10 border border-red-500/30 text-red-400 text-sm font-semibold mb-4 tracking-widest uppercase">
+                    <span class="w-2 h-2 rounded-full bg-red-500 mr-2 animate-pulse"></span> Live Telemetry
+                </div>
+                <h2 class="text-4xl font-bold text-white">ML Engine Active</h2>
+                <p class="text-slate-400 mt-2">Live decisions from the trained forecasting model running on the Flask backend.</p>
+            </header>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto w-full">
+                
+                <!-- KPI 1 -->
+                <div class="bg-[#0f172a] rounded-2xl p-8 border border-slate-700 flex flex-col items-center justify-center text-center animate-pulse-glow relative overflow-hidden">
+                    <div class="absolute inset-0 bg-gradient-to-b from-cyan-500/5 to-transparent"></div>
+                    <p class="text-slate-400 text-sm font-medium uppercase tracking-wider mb-4 relative z-10">Target Instances</p>
+                    <h3 class="text-7xl font-bold text-white neon-text-cyan relative z-10" id="live-target">84</h3>
+                    <p class="text-cyan-400/70 text-xs mt-4 relative z-10 font-mono">1 TICK (1 MIN) PER SECOND</p>
+                </div>
+
+                <!-- KPI 2 -->
+                <div class="bg-[#0f172a] rounded-2xl p-8 border border-slate-800 flex flex-col items-center justify-center text-center shadow-xl relative">
+                    <p class="text-slate-400 text-sm font-medium uppercase tracking-wider mb-6">Drop Rate (last 60 min)</p>
+                    <div class="progress-ring" id="live-ring">
+                        <div class="absolute inset-0 flex items-center justify-center z-10">
+                            <span class="text-3xl font-bold text-white"><span id="live-drop">0.00</span><span class="text-lg text-slate-400">%</span></span>
+                        </div>
+                    </div>
+                    <p id="live-trend" class="text-slate-400 text-xs mt-6 font-mono flex items-center">
+                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"></path></svg>
+                        <span id="live-trend-text">Warming up…</span>
+                    </p>
+                </div>
+
+                <!-- KPI 3 -->
+                <div class="bg-[#0f172a] rounded-2xl p-8 border border-slate-800 flex flex-col items-center justify-center text-center animate-breathe-green relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-32 h-32 bg-green-500/10 blur-3xl rounded-full"></div>
+                    <p class="text-slate-400 text-sm font-medium uppercase tracking-wider mb-4 relative z-10">Avg Running Instances</p>
+                    <div class="flex items-baseline relative z-10">
+                        <h3 class="text-6xl font-bold text-white neon-text-green" id="live-cost">–</h3>
+                        <span class="text-slate-500 ml-2 font-medium">inst</span>
+                    </div>
+                    <p id="live-status" class="text-green-400/70 text-xs mt-4 relative z-10 font-mono bg-green-900/30 px-3 py-1 rounded border border-green-800">–</p>
+                </div>
+
+            </div>
+
+            <div class="max-w-6xl mx-auto w-full flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500 font-mono">
+                <span id="live-meta">–</span>
+                <button onclick="resetLive()" class="px-3 py-1 rounded-lg font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition-colors">Reset live simulation</button>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // ------------------------------------------------------------------
+        // Backend API helpers (the page must be served by the Flask app)
+        // ------------------------------------------------------------------
+        async function api(path, options) {
+            const res = await fetch(path, options);
+            let body = null;
+            try { body = await res.json(); } catch (e) { /* non-JSON error page */ }
+            if (!res.ok) throw new Error((body && body.error) || `Server returned HTTP ${res.status}`);
+            return body;
+        }
+
+        function setBackend(ok) {
+            const dot = document.getElementById('status-dot');
+            const txt = document.getElementById('status-text');
+            dot.className = 'w-2 h-2 rounded-full mr-2 ' + (ok ? 'bg-green-500 animate-pulse' : 'bg-red-500');
+            txt.textContent = ok ? 'Backend Online' : 'Backend Offline';
+        }
+
+        function showError(msg) {
+            const el = document.getElementById('error-banner');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+        }
+        function clearError() { document.getElementById('error-banner').classList.add('hidden'); }
+
+        function reportFailure(e, forceOffline = false) {
+            const unreachable = forceOffline || e instanceof TypeError;   // fetch() network failure
+            setBackend(!unreachable);
+            showError(unreachable
+                ? 'Cannot reach the Flask backend. Start it with "python app.py" and open http://127.0.0.1:5000 (do not open the HTML file directly).'
+                : e.message);
+        }
+
+        const fmt = (n, dp = 0) => Number(n).toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp });
+
+        // ------------------------------------------------------------------
+        // Navigation
+        // ------------------------------------------------------------------
+        let tuningLoaded = false;
+
+        function switchView(viewId) {
+            document.getElementById('view-dashboard').classList.add('hidden');
+            document.getElementById('view-tuning').classList.add('hidden');
+            document.getElementById('view-live').classList.add('hidden');
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+
+            document.getElementById('view-' + viewId).classList.remove('hidden');
+            document.getElementById('nav-' + viewId).classList.add('active');
+
+            // Re-render charts if dashboard is selected (fixes resize bugs)
+            if (viewId === 'dashboard' && window.myCharts) {
+                Object.values(window.myCharts).forEach(chart => chart.update());
+            }
+            // Live telemetry only advances while its tab is open
+            if (viewId === 'live') startLive(); else stopLive();
+            // Grid search runs the first time the tab is opened
+            if (viewId === 'tuning' && !tuningLoaded) loadTuning();
+        }
+
+        // ------------------------------------------------------------------
+        // Charts (created empty, filled from /api/simulate)
+        // ------------------------------------------------------------------
+        Chart.defaults.color = '#94a3b8';
+        Chart.defaults.borderColor = 'rgba(51, 65, 85, 0.5)';
+        Chart.defaults.font.family = "'Inter', sans-serif";
+
+        const chartOpts = (extra = {}) => Object.assign({
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            scales: { y: { beginAtZero: true } }
+        }, extra);
+
+        function initCharts() {
+            window.myCharts = {};
+
+            window.myCharts.load = new Chart(document.getElementById('loadChart').getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Requests per Minute',
+                        data: [],
+                        borderColor: '#22d3ee',
+                        backgroundColor: 'rgba(34, 211, 238, 0.1)',
+                        borderWidth: 2, tension: 0.3, fill: true,
+                        pointBackgroundColor: '#0b0f19', pointBorderColor: '#22d3ee', pointRadius: 3
+                    }, {
+                        label: 'ML forecast (upper bound, next 4 min)',
+                        data: [],
+                        borderColor: '#c084fc',
+                        borderDash: [6, 4],
+                        borderWidth: 2, tension: 0.2, fill: false, pointRadius: 0
+                    }]
+                },
+                options: chartOpts({ plugins: { legend: { display: true } } })
+            });
+
+            window.myCharts.inst = new Chart(document.getElementById('instancesChart').getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        { label: 'Static', data: [], borderColor: '#64748b', borderDash: [5, 5], borderWidth: 2, tension: 0.1, pointRadius: 0 },
+                        { label: 'Reactive', data: [], borderColor: '#f97316', borderWidth: 2, tension: 0.1, pointRadius: 2 },
+                        { label: 'Predictive', data: [], borderColor: '#4ade80', backgroundColor: 'rgba(74, 222, 128, 0.05)', borderWidth: 2, fill: true, tension: 0.3, pointRadius: 2 }
+                    ]
+                },
+                options: chartOpts()
+            });
+
+            window.myCharts.drops = new Chart(document.getElementById('dropsChart').getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        { label: 'Static Drops', data: [], borderColor: 'rgba(100, 116, 139, 0.5)', backgroundColor: 'rgba(100, 116, 139, 0.2)', fill: true, tension: 0.4, pointRadius: 0 },
+                        { label: 'Reactive Drops', data: [], borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.2)', fill: true, tension: 0.4, pointRadius: 0 },
+                        { label: 'Predictive Drops', data: [], borderColor: '#4ade80', borderWidth: 2, tension: 0, pointRadius: 2 }
+                    ]
+                },
+                options: chartOpts()
+            });
+        }
+
+        // ------------------------------------------------------------------
+        // Main dashboard: /api/simulate
+        // ------------------------------------------------------------------
+        const numVal = id => document.getElementById(id).value;
+
+        async function runSimulation() {
+            const btn = document.getElementById('run-btn');
+            btn.disabled = true; btn.textContent = 'Running…';
+            const params = new URLSearchParams({
+                ticks: numVal('in-ticks'),
+                seed: numVal('in-seed'),
+                static_servers: numVal('in-static'),
+                quantile: numVal('in-quantile'),
+                safety_margin: numVal('in-margin'),
+                down_patience: numVal('in-patience')
+            });
+            try {
+                const d = await api('/api/simulate?' + params);
+                renderSimulation(d);
+                clearError();
+                setBackend(true);
+            } catch (e) {
+                reportFailure(e);
+            } finally {
+                btn.disabled = false; btn.textContent = 'Run Simulation';
+            }
+        }
+
+        function renderSimulation(d) {
+            const c = window.myCharts;
+            const p = d.policies;
+            const labels = d.labels.map(t => `min ${t}`);
+            const dense = labels.length > 60;   // hide point markers on long runs
+
+            c.load.data.labels = labels;
+            c.load.data.datasets[0].data = d.traffic;
+            c.load.data.datasets[0].pointRadius = dense ? 0 : 3;
+            c.load.data.datasets[1].data = p.predictive.forecast || [];
+
+            c.inst.data.labels = labels;
+            ['static', 'reactive', 'predictive'].forEach((k, i) => {
+                c.inst.data.datasets[i].data = p[k].instances;
+                if (i > 0) c.inst.data.datasets[i].pointRadius = dense ? 0 : 2;
+            });
+
+            c.drops.data.labels = labels;
+            ['static', 'reactive', 'predictive'].forEach((k, i) => {
+                c.drops.data.datasets[i].data = p[k].dropped;
+                if (i === 2) c.drops.data.datasets[i].pointRadius = dense ? 0 : 2;
+            });
+            Object.values(c).forEach(ch => ch.update());
+
+            // Subtitle
+            const cfg = d.config;
+            document.getElementById('dash-subtitle').textContent =
+                `Analyzing scaling strategies over ${fmt(cfg.ticks)} simulated minutes (seed ${cfg.seed}).` +
+                (d.bucket > 1 ? ` Charts show ${d.bucket}-minute buckets: peak traffic, average servers, summed drops.` : '');
+
+            // Chart summaries
+            const ts = d.traffic_summary;
+            document.getElementById('summary-load').textContent =
+                `Peak of ${fmt(ts.peak)} requests/min with a mean of ${fmt(ts.mean)}. ` +
+                `${fmt(ts.burst_ticks)} burst minute(s) occurred (random, 5% chance per minute), which stress-test the scaling policies.`;
+
+            document.getElementById('summary-inst').innerHTML =
+                `<span class="text-slate-500 font-bold">Static</span> holds ${cfg.static_servers} servers. ` +
+                `<span class="text-orange-400 font-bold">Reactive</span> averages ${fmt(p.reactive.summary.avg_instances, 1)}. ` +
+                `<span class="text-green-400 font-bold">Predictive (ML)</span> averages ${fmt(p.predictive.summary.avg_instances, 1)}: ` +
+                `the trained model forecasts the next 4 minutes' peak and sets the fleet size (quantile ${cfg.quantile}, safety x${cfg.safety_margin}). ` +
+                `New servers take 3 min to boot and scaling is rate-limited by a 5 min cooldown, so the first few minutes are spent ramping up.`;
+
+            const dr = k => fmt(p[k].summary.dropped_requests);
+            document.getElementById('summary-drops').innerHTML =
+                `Total requests dropped: <span class="text-slate-500 font-bold">Static</span> ${dr('static')}, ` +
+                `<span class="text-orange-400 font-bold">Reactive</span> ${dr('reactive')}, ` +
+                `<span class="text-green-400 font-bold">Predictive</span> ${dr('predictive')}. ` +
+                `Drops happen whenever load in a minute exceeds capacity.`;
+
+            // Scoreboard
+            const style = {
+                static:     { name: 'text-slate-400',  stat: 'text-red-400' },
+                reactive:   { name: 'text-orange-400', stat: 'text-orange-400' },
+                predictive: { name: 'text-green-400',  stat: 'text-green-400' }
+            };
+            const badge = ' <span class="ml-2 px-2 py-0.5 text-[10px] bg-green-500/20 text-green-400 rounded-full border border-green-500/30">Lowest Drops</span>';
+            document.getElementById('scoreboardBody').innerHTML = ['static', 'reactive', 'predictive'].map(k => {
+                const s = p[k].summary, st = style[k], win = d.winner === k;
+                return `<tr class="hover:bg-slate-800/30 transition-colors ${win ? 'bg-green-900/10' : ''}">
+                    <td class="px-6 py-4 font-medium ${st.name}">${p[k].name}${win ? badge : ''}</td>
+                    <td class="px-6 py-4 font-semibold ${st.stat}">${fmt(s.drop_pct, 2)}%</td>
+                    <td class="px-6 py-4">${fmt(s.avg_instances, 1)}</td>
+                    <td class="px-6 py-4 ${st.stat}">${fmt(s.overwhelmed_pct, 1)}%</td>
+                    <td class="px-6 py-4">$${fmt(s.total_cost, 2)}</td>
+                </tr>`;
+            }).join('');
+        }
+
+        // ------------------------------------------------------------------
+        // Tuning view: /api/tuning
+        // ------------------------------------------------------------------
+        async function loadTuning() {
+            const btn = document.getElementById('tuning-btn');
+            btn.disabled = true; btn.textContent = 'Running…';
+            document.getElementById('tuning-count').textContent = 'Running…';
+            try {
+                const d = await api('/api/tuning?' + new URLSearchParams({ seed: numVal('in-seed') }));
+                const hi = 'text-green-400 font-bold';
+                document.getElementById('tuningTableBody').innerHTML = d.rows.map((r, i) => {
+                    const best = i === d.best_index;
+                    return `<tr class="${best ? 'bg-green-900/10' : ''}">
+                        <td class="px-6 py-4 ${best ? hi : ''}">${r.quantile.toFixed(2)}</td>
+                        <td class="px-6 py-4 ${best ? hi : ''}">${r.safety_margin.toFixed(1)}</td>
+                        <td class="px-6 py-4 ${best ? hi : ''}">${r.down_patience}</td>
+                        <td class="px-6 py-4 font-mono ${best ? hi : 'text-white'}">${r.avg_drop_rate.toFixed(3)}</td>
+                        <td class="px-6 py-4 font-mono ${best ? hi : ''}">${r.avg_instances.toFixed(2)}</td>
+                    </tr>`;
+                }).join('');
+                document.getElementById('tuning-count').textContent = `${d.rows.length} Configurations Tested`;
+
+                const c = d.config;
+                const basis = `Each configuration is averaged over ${c.seeds} traffic traces of ${fmt(c.ticks)} minutes.`;
+                document.getElementById('tuning-note').textContent = d.target_met
+                    ? `Highlighted: the cheapest configuration with an average drop rate of ${c.max_drop}% or less. ${basis}`
+                    : `No configuration reached a ${c.max_drop}% drop rate, so the highlighted row is the one with the lowest drop rate. ${basis}`;
+
+                currentSortCol = -1;
+                sortTable(3, 'float', true);   // default: Avg Drop Rate ascending
+                tuningLoaded = true;
+                clearError();
+                setBackend(true);
+            } catch (e) {
+                document.getElementById('tuning-count').textContent = 'Failed';
+                document.getElementById('tuning-note').textContent = 'Grid search failed: ' + e.message;
+                reportFailure(e);
+            } finally {
+                btn.disabled = false; btn.textContent = 'Re-run grid search';
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Live view: /api/live/step (1 tick per second while the tab is open)
+        // ------------------------------------------------------------------
+        let liveTimer = null, liveBusy = false;
+        const STATUS_STYLE = {
+            stable:     ['STABLE',     'text-green-400/80 bg-green-900/30 border-green-800'],
+            scaling:    ['SCALING UP', 'text-amber-300/90 bg-amber-900/30 border-amber-700'],
+            overloaded: ['OVERLOADED', 'text-red-400/90 bg-red-900/30 border-red-800'],
+            idle:       ['STARTING',   'text-slate-400 bg-slate-800 border-slate-700']
+        };
+        const TREND_STYLE = {
+            down:       ['Trending Down', '#4ade80'],
+            up:         ['Trending Up',   '#f87171'],
+            flat:       ['Stable',        '#94a3b8'],
+            warming_up: ['Warming up…',   '#94a3b8']
+        };
+
+        async function liveTick() {
+            if (liveBusy) return;   // skip if the previous request is still in flight
+            liveBusy = true;
+            try {
+                renderLive(await api('/api/live/step', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ steps: 1 })
+                }));
+                clearError();
+                setBackend(true);
+            } catch (e) {
+                reportFailure(e);
+                document.getElementById('live-meta').textContent = 'Live feed interrupted: ' + e.message;
+            } finally {
+                liveBusy = false;
+            }
+        }
+        function startLive() { if (!liveTimer) { liveTick(); liveTimer = setInterval(liveTick, 1000); } }
+        function stopLive() { clearInterval(liveTimer); liveTimer = null; }
+
+        async function resetLive() {
+            try { renderLive(await api('/api/live/reset', { method: 'POST' })); }
+            catch (e) { reportFailure(e); }
+        }
+
+        function renderLive(s) {
+            document.getElementById('live-target').textContent = s.target_servers;
+            document.getElementById('live-drop').textContent = s.window_drop_pct.toFixed(2);
+            document.getElementById('live-cost').textContent = s.avg_instances.toFixed(1);
+
+            // Ring fill: full scale = 10% drop rate, so small rates are still visible
+            const fill = Math.min(100, s.window_drop_pct * 10);
+            document.getElementById('live-ring').style.background =
+                `conic-gradient(#ef4444 0% ${fill}%, #1e293b ${fill}% 100%)`;
+
+            const [trendText, trendColor] = TREND_STYLE[s.trend];
+            document.getElementById('live-trend-text').textContent = trendText;
+            document.getElementById('live-trend').style.color = trendColor;
+
+            const [label, cls] = STATUS_STYLE[s.status];
+            const st = document.getElementById('live-status');
+            st.textContent = label;
+            st.className = `text-xs mt-4 relative z-10 font-mono px-3 py-1 rounded border ${cls}`;
+
+            document.getElementById('live-meta').textContent =
+                `Minute ${fmt(s.tick)} · Traffic ${fmt(s.traffic)} req · ` +
+                (s.forecast != null ? `ML forecast ${fmt(s.forecast)} req · ` : '') +
+                `Capacity ${fmt(s.capacity)} req · ` +
+                `Active servers ${s.active_servers} · Total cost $${fmt(s.total_cost, 2)}`;
+        }
+
+        // ------------------------------------------------------------------
+        // Startup
+        // ------------------------------------------------------------------
+        window.onload = async function () {
+            initCharts();
+            document.querySelectorAll('#view-dashboard input').forEach(inp =>
+                inp.addEventListener('keydown', e => { if (e.key === 'Enter') runSimulation(); }));
+            try { await api('/api/health'); setBackend(true); } catch (e) { reportFailure(e, true); return; }
+            runSimulation();
+        };
+
+        // --- Table Sorting Logic ---
+        let currentSortCol = -1;
+        let currentSortAsc = true;
+
+        function sortTable(columnIndex, dataType, forceAsc = false) {
+            const table = document.getElementById('tuningTable');
+            const tbody = document.getElementById('tuningTableBody');
+            const rows = Array.from(tbody.querySelectorAll('tr'));
+            const headers = table.querySelectorAll('th.sortable');
+
+            // Determine sort direction
+            if (forceAsc) {
+                currentSortAsc = true;
+            } else if (currentSortCol === columnIndex) {
+                currentSortAsc = !currentSortAsc;
+            } else {
+                currentSortAsc = true;
+            }
+            currentSortCol = columnIndex;
+
+            // Update header icons
+            headers.forEach((th, idx) => {
+                const iconSpan = th.querySelector('.sort-icon');
+                if (iconSpan) {
+                    if (idx === columnIndex) {
+                        iconSpan.innerHTML = currentSortAsc ? '▲' : '▼';
+                        iconSpan.style.color = '#22d3ee'; // highlight active sort
+                    } else {
+                        iconSpan.innerHTML = '';
+                        iconSpan.style.color = '#94a3b8';
+                    }
+                }
+            });
+
+            // Sort rows
+            rows.sort((a, b) => {
+                let cellA = a.children[columnIndex].innerText.trim();
+                let cellB = b.children[columnIndex].innerText.trim();
+
+                // Remove non-numeric characters for sorting if needed (though our data is clean)
+                if (dataType === 'float' || dataType === 'int') {
+                    const numA = parseFloat(cellA);
+                    const numB = parseFloat(cellB);
+                    return currentSortAsc ? numA - numB : numB - numA;
+                } else {
+                    return currentSortAsc ? cellA.localeCompare(cellB) : cellB.localeCompare(cellA);
+                }
+            });
+
+            // Re-append sorted rows
+            tbody.innerHTML = '';
+            rows.forEach(row => tbody.appendChild(row));
+        }
+
+    </script>
+</body>
+</html>

@@ -1,6 +1,12 @@
-def initialize_system():
+REQUESTS_PER_SERVER = 1000   # one server can handle a max of 1000 requests
+MAX_DB_CONNECTIONS = 40      # downstream bottleneck
+BOOT_DELAY = 3               # ticks before a newly ordered server serves traffic
+COOLDOWN = 5                 # ticks between two scaling actions (prevents flapping)
+
+
+def initialize_system(active_servers=2):
     return{
-        "active_servers": 2,
+        "active_servers": active_servers,
         "booting_servers": [],
         "total_cost": 0.0,
         "cooldown_until": 0,
@@ -9,9 +15,8 @@ def initialize_system():
 
 
 def calculate_capacity(state):
-    max_db_connections = 40 #Downstream bottleneck
-    effective_servers = min(state["active_servers"], max_db_connections)
-    return effective_servers*1000 #one server can handle a max of 1000 requests
+    effective_servers = min(state["active_servers"], MAX_DB_CONNECTIONS)
+    return effective_servers*REQUESTS_PER_SERVER
 
 
 def apply_action(state, action, current_tick):
@@ -25,12 +30,12 @@ def apply_action(state, action, current_tick):
     # To prevent fluctuations when a ml model is applied
     if current_tick >= state["cooldown_until"]:
         if action == 1:
-            state["booting_servers"].append({"ready_at_tick": current_tick + 3})
-            state["cooldown_until"] = current_tick + 5
+            state["booting_servers"].append({"ready_at_tick": current_tick + BOOT_DELAY})
+            state["cooldown_until"] = current_tick + COOLDOWN
 
-        elif (action == -1) and (state["active_servers"] > 1):  
-            state["active_servers"] -= 1                        
-            state["cooldown_until"] = current_tick +5
+        elif (action == -1) and (state["active_servers"] > 1):
+            state["active_servers"] -= 1
+            state["cooldown_until"] = current_tick + COOLDOWN
 
     return state
 

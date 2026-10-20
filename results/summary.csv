@@ -1,0 +1,5 @@
+policy,drop_pct,avg_instances,steps_with_drops_pct
+Predictive: balanced (q=0.90),2.639,16.359,7.969
+Predictive: near-zero-drop (q=0.97),0.048,20.839,0.391
+Reactive threshold,12.299,11.827,10.56
+Static (peak),0.0,23.0,0.0
