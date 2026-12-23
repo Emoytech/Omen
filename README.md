@@ -55,3 +55,6 @@ python app.py                      # dashboard at http://127.0.0.1:5000 (trains 
 python main.py --policy ml         # CLI month-long run
 python -m pytest -q                # test_basic.py (stand-alone sim) + test_integration.py (this simulation)
 ```
+
+## Status
+Complete / not actively maintained. Built for a competition. But feel free to add PRs.
